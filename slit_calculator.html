@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#071426">
+<title>Slit Calculator</title>
+<style>
+:root{--bg:#071426;--panel:#102541;--panel2:#091d34;--cyan:#39d9ef;--text:#eef8ff;--muted:#a9bfd2;--line:#294763;--green:#80e6c2;--red:#ffaaaa}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;padding:20px 14px 36px;background:radial-gradient(ellipse at top,#153b60 0%,var(--bg) 58%);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:760px;margin:auto}
+header{text-align:center;margin:8px 0 22px}
+.kicker{font-size:.8rem;letter-spacing:.13em;color:var(--cyan);font-weight:800}
+h1{font-size:clamp(1.6rem,5vw,2.2rem);margin:7px 0}
+header p,.hint{color:var(--muted);line-height:1.55}
+.card{background:linear-gradient(150deg,#102541,#0a1c32);border:1px solid var(--line);border-radius:19px;padding:19px;margin:14px 0;box-shadow:0 14px 36px #0003}
+.formula{background:#06182c;border:1px solid #1b4b66;border-radius:14px;padding:17px;text-align:center;margin:15px 0}
+.eq{font-size:clamp(1.55rem,6vw,2.1rem);font-weight:800;color:var(--cyan);letter-spacing:.03em}
+.formula small{display:block;color:var(--muted);margin-top:7px}
+label{display:block;font-weight:700;margin:13px 0 7px}
+select,input{width:100%;min-height:48px;border:1px solid #355675;border-radius:11px;background:#071a30;color:var(--text);padding:10px 12px;font:inherit;font-size:1rem;outline:none}
+select:focus,input:focus{border-color:var(--cyan);box-shadow:0 0 0 3px #39d9ef20}
+.grid{display:grid;grid-template-columns:1fr 120px;gap:9px}
+.field{padding:12px;background:#0b2039;border:1px solid #203d5a;border-radius:13px;margin-top:11px}
+.field label{margin:0 0 8px}
+.field .sub{font-size:.82rem;color:var(--muted);font-weight:400;margin-left:5px}
+button{width:100%;border:0;border-radius:12px;padding:14px 18px;margin-top:17px;background:linear-gradient(90deg,#22bcd7,#46e0e9);color:#041727;font-size:1.05rem;font-weight:850;cursor:pointer}
+button:active{transform:scale(.99)}
+#result{display:none}
+.answer{font-size:clamp(1.5rem,6vw,2rem);font-weight:850;color:var(--green);overflow-wrap:anywhere;margin:8px 0}
+.steps{background:#071a30;border-radius:12px;padding:14px;line-height:1.9;overflow-wrap:anywhere}
+.error{color:var(--red);font-weight:700}
+.note{font-size:.88rem;color:var(--muted);line-height:1.6}
+footer{text-align:center;color:#829db5;font-size:.8rem;margin:22px 0}
+@media(max-width:430px){.card{padding:15px}.grid{grid-template-columns:1fr 104px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="kicker">PHYSICS • OPTICS</div>
+  <h1>Slit Calculator</h1>
+  <p>โปรแกรมคำนวณสมการการเลี้ยวเบนของแสงผ่านช่องสลิต</p>
+</header>
+
+<section class="card">
+  <div class="formula">
+    <div class="eq">b × x ÷ L = nλ</div>
+    <small>เลือกตัวแปรที่ต้องการหาได้ครบทั้ง 5 ตัวแปร</small>
+  </div>
+
+  <label for="target">เลือกตัวแปรที่ต้องการคำนวณ</label>
+  <select id="target">
+    <option value="b">b — ความกว้างช่องสลิต</option>
+    <option value="x">x — ระยะตำแหน่งบนฉาก</option>
+    <option value="L">L — ระยะจากสลิตถึงฉาก</option>
+    <option value="n">n — ลำดับแถบ</option>
+    <option value="lambda">λ — ความยาวคลื่น</option>
+  </select>
+  <p class="hint" id="targetHint">กรอกค่า x, L, n และ λ เพื่อหาค่า b</p>
+
+  <div id="fields"></div>
+  <button id="calculate" type="button">คำนวณ</button>
+  <p class="note">เลือกหน่วยแยกกันได้ในแต่ละช่อง เช่น b เป็น µm, x เป็น mm, L เป็น m และ λ เป็น nm โปรแกรมจะแปลงหน่วยให้อัตโนมัติ</p>
+</section>
+
+<section class="card" id="result" aria-live="polite">
+  <div class="kicker">CALCULATION RESULT</div>
+  <h2 style="margin:7px 0">ผลลัพธ์</h2>
+  <div class="answer" id="answer"></div>
+  <div class="steps" id="steps"></div>
+</section>
+<footer>Slit Calculator • ใช้งานได้บนโทรศัพท์ แท็บเล็ต และคอมพิวเตอร์</footer>
+</main>
+<script>
+const variables = {
+  b:{symbol:'b',name:'ความกว้างช่องสลิต',units:'length'},
+  x:{symbol:'x',name:'ระยะตำแหน่งบนฉาก',units:'length'},
+  L:{symbol:'L',name:'ระยะจากสลิตถึงฉาก',units:'length'},
+  n:{symbol:'n',name:'ลำดับแถบ',units:'number'},
+  lambda:{symbol:'λ',name:'ความยาวคลื่น',units:'length'}
+};
+const lengthUnits = [
+  {v:'m',t:'m',f:1},{v:'cm',t:'cm',f:1e-2},{v:'mm',t:'mm',f:1e-3},
+  {v:'um',t:'µm',f:1e-6},{v:'nm',t:'nm',f:1e-9}
+];
+const fields = document.getElementById('fields');
+const target = document.getElementById('target');
+const hint = document.getElementById('targetHint');
+const result = document.getElementById('result');
+
+function renderFields(){
+  const chosen = target.value;
+  const hints = {
+    b:'กรอกค่า x, L, n และ λ เพื่อหาค่า b',
+    x:'กรอกค่า b, L, n และ λ เพื่อหาค่า x',
+    L:'กรอกค่า b, x, n และ λ เพื่อหาค่า L',
+    n:'กรอกค่า b, x, L และ λ เพื่อหาค่า n',
+    lambda:'กรอกค่า b, x, L และ n เพื่อหาค่า λ'
+  };
+  hint.textContent = hints[chosen];
+  fields.innerHTML = '';
+  Object.keys(variables).filter(k=>k!==chosen).forEach(key=>{
+    const v=variables[key];
+    const wrap=document.createElement('div');
+    wrap.className='field';
+    const label=document.createElement('label');
+    label.htmlFor='value-'+key;
+    label.textContent=v.symbol+' — '+v.name;
+    const grid=document.createElement('div');
+    grid.className='grid';
+    const input=document.createElement('input');
+    input.id='value-'+key; input.type='number'; input.step='any'; input.inputMode='decimal';
+    input.placeholder='กรอกค่า'; input.required=true;
+    const unit=document.createElement('select');
+    unit.id='unit-'+key;
+    if(v.units==='length'){
+      lengthUnits.forEach(u=>{const o=document.createElement('option');o.value=u.v;o.textContent=u.t;unit.appendChild(o)});
+      const defaults={b:'um',x:'mm',L:'m',lambda:'nm'};
+      unit.value=defaults[key];
+    }else{
+      const o=document.createElement('option');o.value='none';o.textContent='ไม่มีหน่วย';unit.appendChild(o);
+    }
+    grid.append(input,unit);wrap.append(label,grid);fields.appendChild(wrap);
+  });
+  result.style.display='none';
+}
+target.addEventListener('change',renderFields);
+function toSI(value,unit){
+  if(unit==='none') return value;
+  return value*lengthUnits.find(u=>u.v===unit).f;
+}
+function fromSI(value,unit){
+  if(unit==='none') return value;
+  return value/lengthUnits.find(u=>u.v===unit).f;
+}
+function fmt(num){
+  if(!Number.isFinite(num)) return String(num);
+  return Number(num.toPrecision(8)).toString();
+}
+document.getElementById('calculate').addEventListener('click',()=>{
+  const chosen=target.value, vals={}, units={};
+  for(const key of Object.keys(variables)){
+    if(key===chosen) continue;
+    const input=document.getElementById('value-'+key);
+    const raw=input.value.trim();
+    if(raw==='' || !Number.isFinite(Number(raw))){
+      result.style.display='block';
+      document.getElementById('answer').innerHTML='<span class="error">กรุณากรอกข้อมูลให้ครบทุกช่องและเป็นตัวเลข</span>';
+      document.getElementById('steps').textContent='';
+      return;
+    }
+    const n=Number(raw), unit=document.getElementById('unit-'+key).value;
+    if(key==='n' && n===0){
+      result.style.display='block';document.getElementById('answer').innerHTML='<span class="error">ค่า n ต้องไม่เป็นศูนย์</span>';document.getElementById('steps').textContent='';return;
+    }
+    if(['b','x','L','lambda'].includes(key) && n<=0){
+      result.style.display='block';document.getElementById('answer').innerHTML='<span class="error">ค่าความยาวต้องมากกว่าศูนย์</span>';document.getElementById('steps').textContent='';return;
+    }
+    vals[key]=toSI(n,unit);units[key]=unit;
+  }
+  let answerSI, formula='';
+  const b=vals.b,x=vals.x,L=vals.L,n=vals.n,lam=vals.lambda;
+  switch(chosen){
+    case 'b': answerSI=n*lam*L/x; formula='b = nλL ÷ x'; break;
+    case 'x': answerSI=n*lam*L/b; formula='x = nλL ÷ b'; break;
+    case 'L': answerSI=b*x/(n*lam); formula='L = bx ÷ nλ'; break;
+    case 'n': answerSI=b*x/(L*lam); formula='n = bx ÷ Lλ'; break;
+    case 'lambda': answerSI=b*x/(L*n); formula='λ = bx ÷ Ln'; break;
+  }
+  if(!Number.isFinite(answerSI) || answerSI<=0){
+    result.style.display='block';document.getElementById('answer').innerHTML='<span class="error">ไม่สามารถคำนวณได้ โปรดตรวจสอบค่าที่กรอก</span>';document.getElementById('steps').textContent='';return;
+  }
+  const outputUnit=chosen==='n'?'none':(chosen==='b'?'um':chosen==='x'?'mm':chosen==='L'?'m':'nm');
+  const answer=fromSI(answerSI,outputUnit);
+  document.getElementById('answer').textContent=variables[chosen].symbol+' = '+fmt(answer)+(outputUnit==='none'?'':' '+(outputUnit==='um'?'µm':outputUnit));
+  const lines=[];
+  lines.push('<strong>สูตรที่ใช้:</strong> '+formula);
+  lines.push('<strong>แทนค่าในหน่วย SI:</strong> '+buildSubstitution(chosen,vals));
+  lines.push('<strong>คำตอบ:</strong> '+fmt(answerSI)+(chosen==='n'?'':' m' )+(chosen==='n'?'':' (หน่วย SI)'));
+  document.getElementById('steps').innerHTML=lines.join('<br>');
+  result.style.display='block';
+  result.scrollIntoView({behavior:'smooth',block:'nearest'});
+});
+function buildSubstitution(k,v){
+  const b=v.b,x=v.x,L=v.L,n=v.n,la=v.lambda;
+  switch(k){
+    case 'b':return fmt(n)+' × '+fmt(la)+' × '+fmt(L)+' ÷ '+fmt(x);
+    case 'x':return fmt(n)+' × '+fmt(la)+' × '+fmt(L)+' ÷ '+fmt(b);
+    case 'L':return fmt(b)+' × '+fmt(x)+' ÷ ('+fmt(n)+' × '+fmt(la)+')';
+    case 'n':return fmt(b)+' × '+fmt(x)+' ÷ ('+fmt(L)+' × '+fmt(la)+')';
+    case 'lambda':return fmt(b)+' × '+fmt(x)+' ÷ ('+fmt(L)+' × '+fmt(n)+')';
+  }
+}
+renderFields();
+</script>
+</body>
+</html>
