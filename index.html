@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#071629">
+<title>Slit Calculator | เครื่องคำนวณสลิตเดี่ยวและสลิตคู่</title>
+<style>
+:root{color-scheme:dark;--bg:#061426;--panel:#102641;--cyan:#35d9ee;--text:#eff8ff;--muted:#a9bfd2;--line:#294967;--green:#79e4bd;--red:#ffaaaa}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;padding:20px 14px 36px;background:radial-gradient(ellipse at 50% -10%,#16456b 0%,#0a2039 34%,var(--bg) 72%);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:780px;margin:auto}header{text-align:center;padding:10px 0 20px}.mark{display:inline-grid;place-items:center;width:54px;height:54px;border-radius:17px;background:#0b314b;border:1px solid #24617b;color:var(--cyan);font-size:27px;font-weight:900}
+.eyebrow{margin-top:13px;color:var(--cyan);font-size:.78rem;font-weight:800;letter-spacing:.16em}h1{font-size:clamp(1.65rem,5vw,2.3rem);margin:7px 0}header p{color:var(--muted);margin:0;line-height:1.6}
+.card{background:linear-gradient(155deg,rgba(16,38,65,.98),rgba(8,27,48,.98));border:1px solid var(--line);border-radius:20px;padding:19px;margin:14px 0;box-shadow:0 16px 38px #0003}
+.formula{background:#06182c;border:1px solid #1d526b;border-radius:15px;padding:16px 10px;text-align:center;margin:15px 0}.equation{font-size:clamp(1.55rem,7vw,2.1rem);font-weight:850;color:var(--cyan)}.formula small{display:block;color:var(--muted);margin-top:7px}
+label{display:block;font-weight:750;margin:13px 0 7px}select,input{width:100%;min-height:48px;border:1px solid #355675;border-radius:11px;background:#071a30;color:var(--text);padding:10px 12px;font:inherit;font-size:1rem;outline:none}select:focus,input:focus{border-color:var(--cyan);box-shadow:0 0 0 3px #35d9ee22}
+.hint{color:var(--muted);font-size:.9rem;line-height:1.6;margin:9px 0 12px}.definition{background:#0a2039;border-left:3px solid var(--cyan);border-radius:9px;padding:11px 13px;color:#d7eafa;line-height:1.65;margin:12px 0}.field{padding:12px;background:#0b2039;border:1px solid #203f5d;border-radius:13px;margin-top:11px}.field label{margin:0 0 8px}.grid{display:grid;grid-template-columns:minmax(0,1fr) 108px;gap:9px}
+button{width:100%;min-height:50px;border:0;border-radius:12px;padding:13px 18px;margin-top:17px;background:linear-gradient(90deg,#22bfd9,#51e3e8);color:#041727;font:inherit;font-size:1.05rem;font-weight:850;cursor:pointer}.secondary{background:#142e49;color:var(--text);border:1px solid #355675;margin-top:9px}
+#result{display:none}.result-label{color:var(--cyan);font-size:.78rem;font-weight:800;letter-spacing:.13em}.answer{font-size:clamp(1.6rem,6vw,2.15rem);font-weight:900;color:var(--green);overflow-wrap:anywhere;margin:8px 0 14px}.steps{background:#071a30;border:1px solid #203f5d;border-radius:13px;padding:14px;line-height:1.9;overflow-wrap:anywhere}.steps div+div{margin-top:5px}.error{color:var(--red);font-weight:750}.note{font-size:.85rem;color:var(--muted);line-height:1.65;margin:14px 0 0}footer{text-align:center;color:#829db5;font-size:.8rem;margin:22px 0}
+@media(max-width:420px){.card{padding:15px}.grid{grid-template-columns:minmax(0,1fr) 98px}}
+</style>
+</head>
+<body>
+<main>
+<header><div class="mark">λ</div><div class="eyebrow">PHYSICS • OPTICS</div><h1>Slit Calculator</h1><p>เครื่องคำนวณการทดลองสลิตเดี่ยวและสลิตคู่</p></header>
+<section class="card">
+ <label for="kind">เลือกชนิดของสลิต</label>
+ <select id="kind"><option value="single">สลิตเดี่ยว (Single Slit)</option><option value="double">สลิตคู่ (Double Slit)</option></select>
+ <div class="formula"><div class="equation">D × x ÷ L = nλ</div><small>สมการหลักสำหรับคำนวณ เลือกหาตัวแปรได้ทุกตัว</small></div>
+ <div class="definition" id="definition"></div>
+ <label for="target">เลือกตัวแปรที่ต้องการหา</label>
+ <select id="target"></select>
+ <p class="hint" id="hint"></p>
+ <div id="fields"></div>
+ <button id="calculate" type="button">คำนวณผลลัพธ์</button>
+ <button class="secondary" id="reset" type="button">ล้างข้อมูล</button>
+ <p class="note">เลือกหน่วยความยาวได้แยกกันทุกช่อง: m, cm, mm, µm และ nm โปรแกรมจะแปลงเป็นเมตรก่อนคำนวณ</p>
+</section>
+<section class="card" id="result" aria-live="polite"><div class="result-label">CALCULATION RESULT</div><h2 style="margin:7px 0">ผลการคำนวณ</h2><div class="answer" id="answer"></div><div class="steps" id="steps"></div></section>
+<footer>Slit Calculator • รองรับโทรศัพท์ แท็บเล็ต และคอมพิวเตอร์</footer>
+</main>
+<script>
+"use strict";
+const unitList=[{v:"m",t:"m",f:1},{v:"cm",t:"cm",f:1e-2},{v:"mm",t:"mm",f:1e-3},{v:"um",t:"µm",f:1e-6},{v:"nm",t:"nm",f:1e-9}];
+const defaults={D:"um",wavg:"mm",w:"mm",L:"m",lambda:"nm"};
+const labels={D:"D — ความกว้างช่องสลิต",wavg:"w เฉลี่ย — ความกว้างแถบ (ค่าเฉลี่ย)",w:"w — ความกว้างแถบ",L:"L — ระยะจากสลิตถึงฉาก",n:"n — ลำดับแถบ",lambda:"λ — ความยาวคลื่น"};
+const kind=document.getElementById("kind"),target=document.getElementById("target"),fields=document.getElementById("fields"),hint=document.getElementById("hint"),result=document.getElementById("result");
+function isSingle(){return kind.value==="single"}
+function xKey(){return isSingle()?"wavg":"w"}
+function availableTargets(){return ["D",xKey(),"L","n","lambda"]}
+function xDefinition(){return isSingle()?"สลิตเดี่ยว: x = w เฉลี่ย ÷ 2 โดย w เฉลี่ยคือค่าความกว้างแถบเฉลี่ยที่วัดได้":"สลิตคู่: x = w โดยใช้ค่าความกว้างแถบ w ตามที่วัดได้ ไม่ต้องหาร 2"}
+function formulaText(){return isSingle()?"D × (w เฉลี่ย ÷ 2) ÷ L = nλ":"D × w ÷ L = nλ"}
+function render(){
+ document.getElementById("definition").textContent=xDefinition();
+ const old=target.value,opts=availableTargets();target.replaceChildren();
+ opts.forEach(k=>{const o=document.createElement("option");o.value=k;o.textContent=labels[k];target.append(o)});
+ target.value=opts.includes(old)?old:"D";
+ document.querySelector(".equation").textContent=formulaText();
+ const t=target.value;
+ hint.textContent="กรอกค่า "+opts.filter(k=>k!==t).map(k=>k==="wavg"?"w เฉลี่ย":k==="w"?"w":k==="lambda"?"λ":k).join(", ")+" เพื่อคำนวณ "+(t==="wavg"?"w เฉลี่ย":t==="w"?"w":t==="lambda"?"λ":t);
+ fields.replaceChildren();
+ opts.filter(k=>k!==t).forEach(k=>{
+  const box=document.createElement("div");box.className="field";
+  const lab=document.createElement("label");lab.textContent=labels[k];
+  const row=document.createElement("div");row.className="grid";
+  const inp=document.createElement("input");inp.type="number";inp.step="any";inp.inputMode="decimal";inp.id="v-"+k;inp.placeholder="กรอกตัวเลข";
+  const sel=document.createElement("select");sel.id="u-"+k;
+  if(k==="n"){const o=document.createElement("option");o.value="none";o.textContent="ไม่มีหน่วย";sel.append(o)}
+  else{unitList.forEach(u=>{const o=document.createElement("option");o.value=u.v;o.textContent=u.t;sel.append(o)});sel.value=defaults[k]}
+  row.append(inp,sel);box.append(lab,row);fields.append(box);
+ });
+ result.style.display="none";
+}
+function f(u){return unitList.find(a=>a.v===u)?.f||1}
+function fmt(v){return Number.isFinite(v)?Number(v.toPrecision(9)).toString():"ไม่สามารถคำนวณ"}
+function error(msg){result.style.display="block";const a=document.getElementById("answer");a.textContent=msg;a.className="answer error";document.getElementById("steps").replaceChildren();result.scrollIntoView({behavior:"smooth",block:"nearest"})}
+function calculate(){
+ const t=target.value,vals={},raws={};
+ for(const k of availableTargets()){
+  if(k===t)continue;
+  const inp=document.getElementById("v-"+k),raw=inp.value.trim();
+  if(raw===""||!Number.isFinite(Number(raw))){error("กรุณากรอกข้อมูลให้ครบทุกช่อง");inp.focus();return}
+  const value=Number(raw);
+  if(k==="n"&&(!Number.isInteger(value)||value<=0)){error("n ต้องเป็นจำนวนเต็มบวก เช่น 1, 2, 3");inp.focus();return}
+  if(k!=="n"&&value<=0){error("ค่าความยาวต้องมากกว่าศูนย์");inp.focus();return}
+  const u=document.getElementById("u-"+k).value;
+  vals[k]=k==="n"?value:value*f(u);raws[k]={value,unit:u};
+ }
+ const xk=xKey();
+ // X in the governing equation is w-average/2 for a single slit and w for a double slit.
+ const x= t===xk ? null : (isSingle()?vals.wavg/2:vals.w);
+ const D=vals.D,L=vals.L,n=vals.n,lambda=vals.lambda;
+ let answerSI,formula,sub;
+ const factorX=isSingle()?2:1;
+ if(t==="D"){const xx=isSingle()?vals.wavg/2:vals.w;answerSI=n*lambda*L/xx;formula="D = nλL ÷ x";sub=`${fmt(n)} × ${fmt(lambda)} × ${fmt(L)} ÷ ${fmt(xx)}`}
+ else if(t===xk){answerSI=n*lambda*L/vals.D*factorX;formula=isSingle()?"w เฉลี่ย = 2nλL ÷ D":"w = nλL ÷ D";sub=isSingle()?`2 × ${fmt(n)} × ${fmt(lambda)} × ${fmt(L)} ÷ ${fmt(vals.D)}`:`${fmt(n)} × ${fmt(lambda)} × ${fmt(L)} ÷ ${fmt(vals.D)}`}
+ else{
+  const xx=isSingle()?vals.wavg/2:vals.w;
+  if(t==="L"){answerSI=vals.D*xx/(n*lambda);formula="L = Dx ÷ nλ";sub=`${fmt(vals.D)} × ${fmt(xx)} ÷ (${fmt(n)} × ${fmt(lambda)})`}
+  if(t==="n"){answerSI=vals.D*xx/(vals.L*lambda);formula="n = Dx ÷ Lλ";sub=`${fmt(vals.D)} × ${fmt(xx)} ÷ (${fmt(vals.L)} × ${fmt(lambda)})`}
+  if(t==="lambda"){answerSI=vals.D*xx/(vals.L*n);formula="λ = Dx ÷ Ln";sub=`${fmt(vals.D)} × ${fmt(xx)} ÷ (${fmt(vals.L)} × ${fmt(n)})`}
+ }
+ if(!Number.isFinite(answerSI)||answerSI<=0){error("ไม่สามารถคำนวณได้ โปรดตรวจสอบค่าที่กรอก");return}
+ if(t==="n"&&!Number.isInteger(answerSI)){error("ผลลัพธ์ n ไม่เป็นจำนวนเต็ม โปรดตรวจสอบข้อมูลและหน่วย");return}
+ const outUnit=t==="n"?"none":defaults[t],out=t==="n"?answerSI:answerSI/f(outUnit);
+ const unitName={um:"µm",mm:"mm",m:"m",nm:"nm",cm:"cm"};
+ const a=document.getElementById("answer");a.className="answer";a.textContent=(t==="wavg"?"w เฉลี่ย":t==="w"?"w":t==="lambda"?"λ":t)+" = "+fmt(out)+(outUnit==="none"?"":" "+unitName[outUnit]);
+ const rows=[["ชนิดสลิต",isSingle()?"สลิตเดี่ยว":"สลิตคู่"],["ความสัมพันธ์ของ x",isSingle()?"x = w เฉลี่ย ÷ 2":"x = w"],["สูตรที่ใช้",formula],["แทนค่า (หน่วย SI)",sub],["คำตอบในหน่วย SI",fmt(answerSI)+(t==="n"?"":" m")],["คำตอบที่แสดง",fmt(out)+(outUnit==="none"?"":" "+unitName[outUnit])]];
+ const box=document.getElementById("steps");box.replaceChildren();
+ rows.forEach(([k,v])=>{const d=document.createElement("div"),b=document.createElement("strong");b.textContent=k+": ";d.append(b,document.createTextNode(v));box.append(d)});
+ result.style.display="block";result.scrollIntoView({behavior:"smooth",block:"nearest"});
+}
+kind.addEventListener("change",render);target.addEventListener("change",render);
+document.getElementById("calculate").addEventListener("click",calculate);
+document.getElementById("reset").addEventListener("click",render);
+render();
+</script>
+</body>
+</html>
